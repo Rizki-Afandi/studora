@@ -1,0 +1,1029 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Specification: docs/backend-spec.md (Version 1.1 - 1 November 2026)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// 0. Better Auth Core & Plugin Models
+// ==========================================
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @map("email_verified")
+  image         String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Better Auth relations
+  sessions      Session[]
+  accounts      Account[]
+
+  // Application relations
+  profile                 Profile?
+  studyPreferences        StudyPreference?
+  userSettings            UserSetting?
+  notificationPreferences NotificationPreference?
+  courses                 Course[]
+  materials               Material[]
+  materialChunks          MaterialChunk[]
+  userAgentSettings       UserAgentSetting[]
+  workflowTemplates       WorkflowTemplate[]
+  workflowRuns            WorkflowRun[]
+  llmUsages               LlmUsage[]
+  artifacts               Artifact[]
+  keyConcepts             KeyConcept[]
+  quizzes                 Quiz[]
+  quizAttempts            QuizAttempt[]
+  studyPlans              StudyPlan[]
+  studySessions           StudySession[]
+  tasks                   Task[]
+  studyLogs               StudyLog[]
+  reviewFlags             ReviewFlag[]
+  notifications           Notification[]
+  suggestions             Suggestion[]
+  activityLogs            ActivityLog[]
+  exports                 Export[]
+  searchIndexes           SearchIndex[]
+  idempotencyKeys         IdempotencyKey[]
+  chatThreads             ChatThread[]
+  chatMessages            ChatMessage[]
+  chatMessageAttachments  ChatMessageAttachment[]
+  assistantActions        AssistantAction[]
+  assistantGuardEvents    AssistantGuardEvent[]
+  chatThreadRefs          ChatThreadRef[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("verification")
+}
+
+model SsoProvider {
+  id         String   @id
+  issuer     String
+  oidcConfig String?  @map("oidc_config")
+  samlConfig String?  @map("saml_config")
+  userId     String?  @map("user_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("sso_provider")
+}
+
+// ==========================================
+// A. Identitas, Profil, Preferensi
+// ==========================================
+
+model Institution {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  slug          String   @unique
+  emailDomains  String[] @default([]) @map("email_domains")
+  ssoProviderId String?  @map("sso_provider_id")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  profiles Profile[]
+
+  @@map("institutions")
+}
+
+model Profile {
+  userId                String    @id @map("user_id")
+  fullName              String    @map("full_name")
+  institutionId         String?   @map("institution_id") @db.Uuid
+  institutionName       String?   @map("institution_name")
+  major                 String?
+  studyYear             Int?      @map("study_year") @db.SmallInt
+  goals                 String[]  @default([])
+  language              String    @default("id")
+  timezone              String    @default("Asia/Jakarta")
+  plan                  String    @default("student_free")
+  onboardingStep        Int       @default(1) @map("onboarding_step") @db.SmallInt
+  onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+
+  @@map("profiles")
+}
+
+model Course {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id")
+  name       String
+  code       String?
+  color      String    @default("blue")
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studyPreferences StudyPreference[]
+  materials        Material[]
+  workflowRuns     WorkflowRun[]
+  artifacts        Artifact[]
+  keyConcepts      KeyConcept[]
+  quizzes          Quiz[]
+  studyPlans       StudyPlan[]
+  studySessions    StudySession[]
+  tasks            Task[]
+  studyLogs        StudyLog[]
+  searchIndexes    SearchIndex[]
+  chatThreads      ChatThread[]
+
+  @@unique([userId, name])
+  @@map("courses")
+}
+
+model StudyPreference {
+  userId            String   @id @map("user_id")
+  activeDays        Int[]    @default([1, 2, 3, 4, 5]) @map("active_days") @db.SmallInt
+  sessionMinutes    Int      @default(60) @map("session_minutes") @db.SmallInt
+  dailyLimitMinutes Int      @default(120) @map("daily_limit_minutes") @db.SmallInt
+  preferredTime     String   @default("morning") @map("preferred_time")
+  primaryCourseId   String?  @map("primary_course_id") @db.Uuid
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  primaryCourse Course? @relation(fields: [primaryCourseId], references: [id], onDelete: SetNull)
+
+  @@map("study_preferences")
+}
+
+model UserSetting {
+  userId                String   @id @map("user_id")
+  requireApproval       Boolean  @default(true) @map("require_approval")
+  useOnlyMyMaterials    Boolean  @default(true) @map("use_only_my_materials")
+  showAgentLog          Boolean  @default(true) @map("show_agent_log")
+  defaultOutputNote     String?  @map("default_output_note")
+  theme                 String   @default("light")
+  keepHistory           Boolean  @default(true) @map("keep_history")
+  shareAnonymousUsage   Boolean  @default(false) @map("share_anonymous_usage")
+  calendarFeedTokenHash String?  @map("calendar_feed_token_hash")
+  assistantEnabled      Boolean  @default(true) @map("assistant_enabled")
+  assistantConfirmAll   Boolean  @default(false) @map("assistant_confirm_all")
+  assistantUiControl    Boolean  @default(false) @map("assistant_ui_control")
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model NotificationPreference {
+  userId        String   @id @map("user_id")
+  workflowDone  Boolean  @default(true) @map("workflow_done")
+  reviewNeeded  Boolean  @default(true) @map("review_needed")
+  taskDue       Boolean  @default(true) @map("task_due")
+  studyReminder Boolean  @default(true) @map("study_reminder")
+  emailEnabled  Boolean  @default(false) @map("email_enabled")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+// ==========================================
+// B. Materi
+// ==========================================
+
+model Material {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id")
+  courseId         String?   @map("course_id") @db.Uuid
+  title            String
+  originalFilename String    @map("original_filename")
+  mimeType         String    @map("mime_type")
+  sizeBytes        BigInt    @map("size_bytes")
+  storageKey       String    @unique @map("storage_key")
+  checksumSha256   String?   @map("checksum_sha256")
+  pageCount        Int?      @map("page_count")
+  source           String    @default("upload")
+  status           String    @default("uploading")
+  embeddingStatus  String?   @default("done") @map("embedding_status")
+  processingStage  String?   @default("done") @map("processing_stage")
+  progressPct      Int?      @default(100) @map("progress_pct")
+  failureCode      String?   @map("failure_code")
+  failureMessage   String?   @map("failure_message")
+  processedAt      DateTime? @map("processed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course               Course?               @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  chunks               MaterialChunk[]
+  workflowRunMaterials WorkflowRunMaterial[]
+  studySessions        StudySession[]
+  chatMessageAttachments ChatMessageAttachment[]
+
+  @@index([userId, courseId])
+  @@map("materials")
+}
+
+model MaterialChunk {
+  id          String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  materialId  String                       @map("material_id") @db.Uuid
+  userId      String                       @map("user_id")
+  chunkIndex  Int                          @map("chunk_index")
+  pageStart   Int?                         @map("page_start")
+  pageEnd     Int?                         @map("page_end")
+  heading     String?
+  content     String
+  tokenCount  Int                          @map("token_count")
+  embedding   Unsupported("vector(1536)")?
+  tsv         Unsupported("tsvector")?
+
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, chunkIndex])
+  @@index([userId, materialId])
+  @@map("material_chunks")
+}
+
+// ==========================================
+// C. Agen & Alur Kerja
+// ==========================================
+
+model Agent {
+  id            String   @id
+  name          String
+  description   String
+  accepts       String
+  handsOver     String   @map("hands_over")
+  canAccess     String   @map("can_access")
+  beforeRun     String   @map("before_run")
+  isRequired    Boolean  @default(false) @map("is_required")
+  sortOrder     Int      @map("sort_order") @db.SmallInt
+  promptVersion String   @default("v1") @map("prompt_version")
+
+  userSettings   UserAgentSetting[]
+  workflowSteps  WorkflowStep[]
+  workflowEvents WorkflowEvent[]
+  artifacts      Artifact[]
+
+  @@map("agents")
+}
+
+model UserAgentSetting {
+  userId    String   @map("user_id")
+  agentId   String   @map("agent_id")
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agent Agent @relation(fields: [agentId], references: [id])
+
+  @@id([userId, agentId])
+  @@map("user_agent_settings")
+}
+
+model WorkflowTemplate {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String?  @map("user_id")
+  name        String
+  description String?
+  goalText    String   @map("goal_text")
+  outputTypes String[] @map("output_types")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workflowRuns WorkflowRun[]
+
+  @@map("workflow_templates")
+}
+
+model WorkflowRun {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String    @map("user_id")
+  parentRunId        String?   @map("parent_run_id") @db.Uuid
+  kind               String    @default("standard")
+  templateId         String?   @map("template_id") @db.Uuid
+  courseId           String?   @map("course_id") @db.Uuid
+  origin             String    @default("manual")
+  threadId           String?   @map("thread_id") @db.Uuid
+  title              String
+  goalText           String    @map("goal_text")
+  customPreferences String?   @map("custom_preferences")
+  requestedOutputs   String[]  @map("requested_outputs")
+  options            Json      @default("{}")
+  status             String    @default("planning")
+  progressPct        Int       @default(0) @map("progress_pct") @db.SmallInt
+  estimatedSeconds   Int?      @map("estimated_seconds")
+  planApprovedAt     DateTime? @map("plan_approved_at") @db.Timestamptz(6)
+  startedAt          DateTime? @map("started_at") @db.Timestamptz(6)
+  pausedAt           DateTime? @map("paused_at") @db.Timestamptz(6)
+  finishedAt         DateTime? @map("finished_at") @db.Timestamptz(6)
+  cancelledAt        DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  savedAt            DateTime? @map("saved_at") @db.Timestamptz(6)
+  failureCode        String?   @map("failure_code")
+  failureMessage     String?   @map("failure_message")
+  openReviewCount    Int       @default(0) @map("open_review_count")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentRun   WorkflowRun?          @relation("RunLineage", fields: [parentRunId], references: [id], onDelete: SetNull)
+  childRuns   WorkflowRun[]         @relation("RunLineage")
+  template    WorkflowTemplate?     @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  course      Course?               @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  thread      ChatThread?           @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  materials   WorkflowRunMaterial[]
+  steps       WorkflowStep[]
+  events      WorkflowEvent[]
+  llmUsages   LlmUsage[]
+  artifacts   Artifact[]
+  reviewFlags ReviewFlag[]
+
+  @@map("workflow_runs")
+}
+
+model WorkflowRunMaterial {
+  runId      String @map("run_id") @db.Uuid
+  materialId String @map("material_id") @db.Uuid
+
+  run      WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  material Material    @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@id([runId, materialId])
+  @@map("workflow_run_materials")
+}
+
+model WorkflowStep {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId         String    @map("run_id") @db.Uuid
+  position      Int       @db.SmallInt
+  agentId       String    @map("agent_id")
+  title         String
+  description   String?
+  produces      String?
+  dependsOn     String[]  @default([]) @map("depends_on") @db.Uuid
+  isRemovable   Boolean   @default(true) @map("is_removable")
+  status        String    @default("pending")
+  attempt       Int       @default(0) @db.SmallInt
+  outputSummary String?   @map("output_summary")
+  errorCode     String?   @map("error_code")
+  errorMessage  String?   @map("error_message")
+  startedAt     DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt    DateTime? @map("finished_at") @db.Timestamptz(6)
+  heartbeatAt   DateTime? @map("heartbeat_at") @db.Timestamptz(6)
+
+  run       WorkflowRun         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  agent     Agent               @relation(fields: [agentId], references: [id])
+  output    WorkflowStepOutput?
+  events    WorkflowEvent[]
+  llmUsages LlmUsage[]
+
+  @@unique([runId, position])
+  @@index([agentId, finishedAt(sort: Desc)])
+  @@map("workflow_steps")
+}
+
+model WorkflowStepOutput {
+  stepId    String   @id @map("step_id") @db.Uuid
+  data      Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  step WorkflowStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@map("workflow_step_outputs")
+}
+
+model WorkflowEvent {
+  id        BigInt   @id @default(autoincrement())
+  runId     String   @map("run_id") @db.Uuid
+  stepId    String?  @map("step_id") @db.Uuid
+  agentId   String?  @map("agent_id")
+  type      String
+  message   String?
+  data      Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  run   WorkflowRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step  WorkflowStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  agent Agent?        @relation(fields: [agentId], references: [id])
+
+  @@index([runId, id])
+  @@map("workflow_events")
+}
+
+model LlmUsage {
+  id           BigInt   @id @default(autoincrement())
+  userId       String   @map("user_id")
+  runId        String?  @map("run_id") @db.Uuid
+  stepId       String?  @map("step_id") @db.Uuid
+  purpose      String
+  provider     String
+  model        String
+  inputTokens  Int      @default(0) @map("input_tokens")
+  outputTokens Int      @default(0) @map("output_tokens")
+  costMicroUsd BigInt?  @map("cost_micro_usd")
+  latencyMs    Int?     @map("latency_ms")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  run  WorkflowRun?  @relation(fields: [runId], references: [id], onDelete: SetNull)
+  step WorkflowStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("llm_usage")
+}
+
+// ==========================================
+// D. Hasil (Artifacts, Quiz, Concepts)
+// ==========================================
+
+model Artifact {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @map("user_id")
+  runId          String?   @map("run_id") @db.Uuid
+  courseId       String?   @map("course_id") @db.Uuid
+  type           String
+  title          String
+  description    String?
+  status         String    @default("generating")
+  isSaved        Boolean   @default(false) @map("is_saved")
+  savedAt        DateTime? @map("saved_at") @db.Timestamptz(6)
+  currentVersion Int       @default(1) @map("current_version")
+  createdByAgent String?   @map("created_by_agent")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  run         WorkflowRun?      @relation(fields: [runId], references: [id], onDelete: SetNull)
+  course      Course?           @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  agent       Agent?            @relation(fields: [createdByAgent], references: [id])
+  versions    ArtifactVersion[]
+  keyConcepts KeyConcept[]
+  quiz        Quiz?
+  studyPlan   StudyPlan?
+  reviewFlags ReviewFlag[]
+  exports     Export[]
+
+  @@index([runId])
+  @@map("artifacts")
+}
+
+model ArtifactVersion {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  artifactId String   @map("artifact_id") @db.Uuid
+  version    Int
+  source     String
+  content    Json
+  createdBy  String?  @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  artifact Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@unique([artifactId, version])
+  @@map("artifact_versions")
+}
+
+model KeyConcept {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  artifactId  String   @map("artifact_id") @db.Uuid
+  userId      String   @map("user_id")
+  courseId    String?  @map("course_id") @db.Uuid
+  position    Int
+  term        String
+  definition  String
+  example     String?
+  importance  Float?   @db.Real
+  related     String[] @default([]) @db.Uuid
+  sourceRefs  Json     @default("[]") @map("source_refs")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  artifact Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([artifactId, position])
+  @@map("key_concepts")
+}
+
+model Quiz {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id")
+  artifactId String   @unique @map("artifact_id") @db.Uuid
+  courseId   String?  @map("course_id") @db.Uuid
+  title      String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artifact      Artifact       @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  course        Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  questions     QuizQuestion[]
+  attempts      QuizAttempt[]
+  studySessions StudySession[]
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quizId        String   @map("quiz_id") @db.Uuid
+  position      Int      @db.SmallInt
+  type          String   @default("multiple_choice")
+  prompt        String
+  options       Json?
+  correctAnswer Json     @map("correct_answer")
+  explanation   String
+  difficulty    String?
+  sourceRefs    Json     @default("[]") @map("source_refs")
+  grounded      Boolean  @default(true)
+
+  quiz    Quiz                @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers QuizAttemptAnswer[]
+
+  @@unique([quizId, position])
+  @@map("quiz_questions")
+}
+
+model QuizAttempt {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quizId        String    @map("quiz_id") @db.Uuid
+  userId        String    @map("user_id")
+  status        String    @default("in_progress")
+  answeredCount Int       @default(0) @map("answered_count") @db.SmallInt
+  correctCount  Int       @default(0) @map("correct_count") @db.SmallInt
+  scorePct      Decimal?  @map("score_pct") @db.Decimal(5, 2)
+  startedAt     DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt   DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  quiz    Quiz                @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers QuizAttemptAnswer[]
+
+  @@map("quiz_attempts")
+}
+
+model QuizAttemptAnswer {
+  attemptId  String   @map("attempt_id") @db.Uuid
+  questionId String   @map("question_id") @db.Uuid
+  answer     Json
+  isCorrect  Boolean  @map("is_correct")
+  answeredAt DateTime @default(now()) @map("answered_at") @db.Timestamptz(6)
+
+  attempt  QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([attemptId, questionId])
+  @@map("quiz_attempt_answers")
+}
+
+// ==========================================
+// E. Belajar Harian: Rencana, Sesi, Tugas
+// ==========================================
+
+model StudyPlan {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String    @map("user_id")
+  artifactId        String?   @unique @map("artifact_id") @db.Uuid
+  courseId          String?   @map("course_id") @db.Uuid
+  title             String
+  status            String    @default("draft")
+  startDate         DateTime  @map("start_date") @db.Date
+  endDate           DateTime  @map("end_date") @db.Date
+  dailyLimitMinutes Int       @map("daily_limit_minutes") @db.SmallInt
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artifact Artifact?      @relation(fields: [artifactId], references: [id], onDelete: SetNull)
+  course   Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  sessions StudySession[]
+  tasks    Task[]
+
+  @@map("study_plans")
+}
+
+model StudySession {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id")
+  planId           String?   @map("plan_id") @db.Uuid
+  courseId         String?   @map("course_id") @db.Uuid
+  materialId       String?   @map("material_id") @db.Uuid
+  quizId           String?   @map("quiz_id") @db.Uuid
+  title            String
+  notes            String?
+  kind             String
+  startAt          DateTime  @map("start_at") @db.Timestamptz(6)
+  durationMinutes  Int       @map("duration_minutes") @db.SmallInt
+  status           String    @default("proposed")
+  asTask           Boolean   @default(false) @map("as_task")
+  overDailyLimit   Boolean   @default(false) @map("over_daily_limit")
+  actualStartedAt  DateTime? @map("actual_started_at") @db.Timestamptz(6)
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      StudyPlan? @relation(fields: [planId], references: [id], onDelete: Cascade)
+  course    Course?    @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  material  Material?  @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  quiz      Quiz?      @relation(fields: [quizId], references: [id], onDelete: SetNull)
+  tasks     Task[]
+  studyLogs StudyLog[]
+
+  @@index([userId, startAt])
+  @@index([planId])
+  @@map("study_sessions")
+}
+
+model Task {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id")
+  courseId         String?   @map("course_id") @db.Uuid
+  planId           String?   @map("plan_id") @db.Uuid
+  studySessionId   String?   @map("study_session_id") @db.Uuid
+  title            String
+  description      String?
+  kind             String    @default("assignment")
+  source           String    @default("manual")
+  dueAt            DateTime? @map("due_at") @db.Timestamptz(6)
+  priority         String?
+  status           String    @default("open")
+  estimatedMinutes Int?      @map("estimated_minutes") @db.SmallInt
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course       Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  plan         StudyPlan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
+  studySession StudySession? @relation(fields: [studySessionId], references: [id], onDelete: SetNull)
+
+  @@map("tasks")
+}
+
+model StudyLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id")
+  sessionId String?  @map("session_id") @db.Uuid
+  courseId  String?  @map("course_id") @db.Uuid
+  source    String
+  startedAt DateTime @map("started_at") @db.Timestamptz(6)
+  minutes   Int      @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session StudySession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  course  Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@map("study_logs")
+}
+
+// ==========================================
+// F. Tinjauan, Notifikasi, Saran, Aktivitas
+// ==========================================
+
+model ReviewFlag {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id")
+  runId      String?   @map("run_id") @db.Uuid
+  artifactId String?   @map("artifact_id") @db.Uuid
+  targetType String    @map("target_type")
+  targetId   String?   @map("target_id") @db.Uuid
+  code       String
+  message    String
+  status     String    @default("open")
+  resolution String?
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  run      WorkflowRun? @relation(fields: [runId], references: [id], onDelete: Cascade)
+  artifact Artifact?    @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@map("review_flags")
+}
+
+model Notification {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id")
+  type        String
+  title       String
+  body        String?
+  actionLabel String?   @map("action_label")
+  actionUrl   String?   @map("action_url")
+  data        Json      @default("{}")
+  dedupeKey   String?   @map("dedupe_key")
+  readAt      DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model Suggestion {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id")
+  kind      String
+  title     String
+  payload   Json      @default("{}")
+  status    String    @default("active")
+  dedupeKey String?   @map("dedupe_key")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@map("suggestions")
+}
+
+model ActivityLog {
+  id          BigInt   @id @default(autoincrement())
+  userId      String   @map("user_id")
+  kind        String
+  title       String
+  detail      String?
+  subjectType String?  @map("subject_type")
+  subjectId   String?  @map("subject_id") @db.Uuid
+  actionLabel String?  @map("action_label")
+  actionUrl   String?  @map("action_url")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("activity_log")
+}
+
+// ==========================================
+// G. Pendukung
+// ==========================================
+
+model Export {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id")
+  artifactId String    @map("artifact_id") @db.Uuid
+  format     String
+  status     String    @default("queued")
+  storageKey String?   @map("storage_key")
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artifact Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@map("exports")
+}
+
+model SearchIndex {
+  id         String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String                   @map("user_id")
+  entityType String                   @map("entity_type")
+  entityId   String                   @map("entity_id") @db.Uuid
+  courseId   String?                  @map("course_id") @db.Uuid
+  title      String
+  body       String                   @default("")
+  tsv        Unsupported("tsvector")?
+  updatedAt  DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@unique([entityType, entityId])
+  @@index([userId, entityType])
+  @@map("search_index")
+}
+
+model IdempotencyKey {
+  userId         String   @map("user_id")
+  key            String
+  route          String
+  requestHash    String   @map("request_hash")
+  responseStatus Int?     @map("response_status") @db.SmallInt
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime @default(dbgenerated("now() + interval '24 hours'")) @map("expires_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key, route])
+  @@map("idempotency_keys")
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@map("rate_limits")
+}
+
+model DataDeletionRequest {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id")
+  scope       String
+  status      String    @default("queued")
+  requestedAt DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  @@map("data_deletion_requests")
+}
+
+// ==========================================
+// H. Asisten AI & Chat (§12)
+// ==========================================
+
+model ChatThread {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id")
+  title           String    @default("Percakapan baru")
+  summary         String?
+  contextCourseId String?   @map("context_course_id") @db.Uuid
+  status          String    @default("active")
+  turnLocked      Boolean   @default(false) @map("turn_locked")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contextCourse Course?               @relation(fields: [contextCourseId], references: [id], onDelete: SetNull)
+  messages      ChatMessage[]
+  attachments   ChatMessageAttachment[]
+  actions       AssistantAction[]
+  guardEvents   AssistantGuardEvent[]
+  workflowRuns  WorkflowRun[]
+  threadRefs    ChatThreadRef[]
+
+  @@index([userId])
+  @@index([contextCourseId])
+  @@map("chat_threads")
+}
+
+model ChatThreadRef {
+  threadId   String   @map("thread_id") @db.Uuid
+  userId     String   @map("user_id")
+  alias      String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id") @db.Uuid
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+
+  thread ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, alias])
+  @@unique([threadId, entityType, entityId])
+  @@index([threadId, alias])
+  @@index([userId, lastSeenAt])
+  @@map("chat_thread_refs")
+}
+
+model ChatMessage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId  String   @map("thread_id") @db.Uuid
+  userId    String   @map("user_id")
+  role      String
+  position  Int
+  content   String
+  parts     Json     @default("[]")
+  status    String   @default("completed")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  thread      ChatThread              @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachments ChatMessageAttachment[]
+  actions     AssistantAction[]
+
+  @@index([threadId])
+  @@index([userId])
+  @@map("chat_messages")
+}
+
+model ChatMessageAttachment {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId   String?  @map("thread_id") @db.Uuid
+  messageId  String?  @map("message_id") @db.Uuid
+  materialId String?  @map("material_id") @db.Uuid
+  userId     String   @map("user_id")
+  fileName   String   @map("file_name")
+  fileSize   Int      @map("file_size")
+  mimeType   String   @map("mime_type")
+  storageKey String?  @map("storage_key")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  thread   ChatThread?  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  message  ChatMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  material Material?    @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@index([messageId])
+  @@index([materialId])
+  @@index([userId])
+  @@map("chat_message_attachments")
+}
+
+model AssistantAction {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId    String    @map("thread_id") @db.Uuid
+  messageId   String?   @map("message_id") @db.Uuid
+  userId      String    @map("user_id")
+  toolCallId  String?   @map("tool_call_id")
+  toolName    String    @map("tool_name")
+  risk        String    @default("safe")
+  status      String    @default("pending")
+  arguments   Json      @default("{}")
+  preview     Json      @default("{}")
+  rollbackData Json?    @map("rollback_data")
+  excludedIds String[]  @default([]) @map("excluded_ids")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(6)
+  executedAt  DateTime? @map("executed_at") @db.Timestamptz(6)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  thread  ChatThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  message ChatMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@index([userId])
+  @@map("assistant_actions")
+}
+
+model AssistantGuardEvent {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id")
+  threadId   String?  @map("thread_id") @db.Uuid
+  decision   String
+  confidence Float?   @db.Real
+  reason     String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread ChatThread? @relation(fields: [threadId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([threadId])
+  @@map("assistant_guard_events")
+}

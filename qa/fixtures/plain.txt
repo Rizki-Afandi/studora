@@ -1,0 +1,1 @@
+Ini adalah teks biasa materi kuliah sistem terdistribusi dan replikasi basis data.

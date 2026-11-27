@@ -1,0 +1,107 @@
+:root {
+  --kertas: #F4F6F2;
+  --halaman: #FFFFFF;
+  --tinta: #16213B;
+  --tinta-redup: #4B5568;
+  --biru-tinta: #27418F;
+  --garis: #D5DAD2;
+  --stabilo-kuning: #FFE14D;
+  --stabilo-jambu: #FF9EB7;
+  --stabilo-hijau: #8BE3B0;
+  --tosca: #0B7A70;
+  --tosca-terang: #0F9D8F;
+  --bahaya: #B3261E;
+
+  --r-data: 2px;
+  --r-kontrol: 8px;
+  --r-panel: 14px;
+  --r-pil: 999px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  --durasi-cepat: 150ms;
+  --durasi-sedang: 250ms;
+  --easing: cubic-bezier(.2,.8,.2,1);
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --kertas: #0F1730;
+  --halaman: #162042;
+  --tinta: #E9EDF7;
+  --tinta-redup: #A8B1C7;
+  --biru-tinta: #8FA8FF;
+  --garis: #2A3659;
+  --stabilo-kuning: #E6C93F;
+  --stabilo-jambu: #E58AA3;
+  --stabilo-hijau: #5CC38A;
+  --tosca: #3CC6B6;
+  --tosca-terang: #3CC6B6;
+  --bahaya: #E57373;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --kertas: #0F1730;
+    --halaman: #162042;
+    --tinta: #E9EDF7;
+    --tinta-redup: #A8B1C7;
+    --biru-tinta: #8FA8FF;
+    --garis: #2A3659;
+    --stabilo-kuning: #E6C93F;
+    --stabilo-jambu: #E58AA3;
+    --stabilo-hijau: #5CC38A;
+    --tosca: #3CC6B6;
+    --tosca-terang: #3CC6B6;
+    --bahaya: #E57373;
+    color-scheme: dark;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Utilitas Kelas Domain Kertas & Stabilo */
+.draft-frame {
+  border: 1.5px dashed var(--tinta-redup);
+  border-radius: var(--r-panel);
+}
+
+.highlight-kuning {
+  background: var(--stabilo-kuning);
+  color: #16213B;
+  border-radius: var(--r-data);
+  padding: 0 4px;
+}
+
+.highlight-jambu {
+  background: var(--stabilo-jambu);
+  color: #16213B;
+  border-radius: var(--r-data);
+  padding: 0 4px;
+}
+
+.highlight-hijau {
+  background: var(--stabilo-hijau);
+  color: #16213B;
+  border-radius: var(--r-data);
+  padding: 0 4px;
+}
+
+.margin-note {
+  border-left: 2px solid var(--tosca);
+  padding-left: 12px;
+  color: var(--tosca);
+}

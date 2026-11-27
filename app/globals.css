@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "../src/ui/tokens/tokens.css";
+
+@custom-variant dark (&:where(:root[data-theme="dark"], :root[data-theme="dark"] *));
+
+@theme inline {
+  --color-kertas: var(--kertas);
+  --color-halaman: var(--halaman);
+  --color-tinta: var(--tinta);
+  --color-tinta-redup: var(--tinta-redup);
+  --color-biru-tinta: var(--biru-tinta);
+  --color-garis: var(--garis);
+  --color-stabilo-kuning: var(--stabilo-kuning);
+  --color-stabilo-jambu: var(--stabilo-jambu);
+  --color-stabilo-hijau: var(--stabilo-hijau);
+  --color-tosca: var(--tosca);
+  --color-tosca-terang: var(--tosca-terang);
+  --color-bahaya: var(--bahaya);
+
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+}
+
+body {
+  background-color: var(--kertas);
+  color: var(--tinta);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}

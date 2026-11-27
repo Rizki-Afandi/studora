@@ -1,0 +1,44 @@
+# Daftar Frasa & Pola Terlarang (Anti-Slop AS-19 s.d. AS-21)
+
+# Frasa pemasaran generik (AS-19)
+Seamless
+seamless
+Elevate
+elevate
+Unlock your potential
+unlock your potential
+Revolusioner
+revolusioner
+Cutting-edge
+cutting-edge
+Next-generation
+next-generation
+Game-changer
+game-changer
+Transform your study
+transform your study
+Solusi terbaik untuk
+solusi terbaik untuk
+
+# Sapaan hura-hura / palsu (AS-20)
+Selamat datang kembali! 🎉
+Selamat datang kembali!
+Selamat datang di era baru
+Hai kawan!
+
+# Pesan error tak menolong / minta maaf berlebihan (AS-21)
+Oops!
+Oops
+Oops! Terjadi kesalahan
+Waduh, ada masalah!
+Maafkan kami, terjadi galat tidak terduga
+Something went wrong
+something went wrong
+
+# Tanda dummy data di produksi (AS-18)
+Lorem ipsum
+lorem ipsum
+Alex Morgan
+John Doe
+Jane Doe
+johndoe@example.com
